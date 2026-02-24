@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently \"vite\" \"bun run server/index.ts\"",
+    "dev": "concurrently \"vite\" \"$HOME/.bun/bin/bun run server/index.ts\"",
     "build": "vite build",
-    "start": "bun run server/index.ts",
-    "test": "bun test tests/server",
+    "start": "$HOME/.bun/bin/bun run server/index.ts",
+    "test": "$HOME/.bun/bin/bun test tests/server",
     "test:ui": "vitest run"
   },
   "dependencies": {
