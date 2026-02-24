@@ -15,6 +15,15 @@ describe('ShortcutCard', () => {
     expect(screen.getByRole('link')).toHaveAttribute('href', 'http://localhost:8096')
   })
 
+  it('replaces localhost with current hostname when accessed remotely', () => {
+    Object.defineProperty(window, 'location', {
+      value: { hostname: 'homelab' },
+      writable: true
+    })
+    render(<ShortcutCard shortcut={shortcut} reachable={null} onDelete={vi.fn()} />)
+    expect(screen.getByRole('link')).toHaveAttribute('href', 'http://homelab:8096')
+  })
+
   it('shows fallback initial avatar when icon fails', () => {
     render(<ShortcutCard shortcut={shortcut} reachable={null} onDelete={vi.fn()} />)
     // The img is present; trigger error to show fallback

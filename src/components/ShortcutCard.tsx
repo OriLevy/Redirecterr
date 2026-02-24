@@ -8,12 +8,19 @@ interface ShortcutCardProps {
   onDelete: (id: string) => void
 }
 
+function resolveUrl(url: string): string {
+  const hostname = window.location.hostname
+  if (hostname === 'localhost' || hostname === '127.0.0.1') return url
+  return url.replace(/^(https?:\/\/)localhost(:\d+)?/, `$1${hostname}$2`)
+}
+
 export function ShortcutCard({ shortcut, reachable, onDelete }: ShortcutCardProps) {
   const [iconFailed, setIconFailed] = useState(false)
+  const resolvedUrl = resolveUrl(shortcut.url)
 
   return (
     <a
-      href={shortcut.url}
+      href={resolvedUrl}
       target="_blank"
       rel="noopener noreferrer"
       className="group relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl
@@ -37,7 +44,7 @@ export function ShortcutCard({ shortcut, reachable, onDelete }: ShortcutCardProp
 
       {!iconFailed ? (
         <img
-          src={`${shortcut.url}/favicon.ico`}
+          src={`${resolvedUrl}/favicon.ico`}
           alt={shortcut.name}
           className="w-12 h-12 object-contain"
           onError={() => setIconFailed(true)}
