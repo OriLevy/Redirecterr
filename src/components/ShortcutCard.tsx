@@ -46,7 +46,7 @@ export function ShortcutCard({ shortcut, reachable, onDelete }: ShortcutCardProp
         <img
           src={`/api/favicon?url=${encodeURIComponent(shortcut.url)}`}
           alt={shortcut.name}
-          className="w-12 h-12 object-contain"
+          className="w-12 h-12 object-contain rounded-xl"
           onError={() => setIconFailed(true)}
         />
       ) : (

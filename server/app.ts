@@ -72,49 +72,81 @@ export function createApp(configPath?: string): Hono {
       return c.json({ error: 'invalid url' }, 400)
     }
 
-    // Try to discover the favicon URL from the page's HTML link tags
     let faviconUrl = `${origin}/favicon.ico`
+
     try {
-      const htmlRes = await fetch(url, {
+      let htmlRes = await fetch(url, {
         signal: AbortSignal.timeout(5000),
         headers: { Accept: 'text/html' },
       })
-      const html = await htmlRes.text()
 
-      // Match <link rel="icon">, <link rel="shortcut icon">, <link rel="apple-touch-icon">
-      const iconMatch =
-        html.match(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"'?#]+)/i) ||
-        html.match(/<link[^>]+href=["']([^"'?#]+)["'][^>]+rel=["'][^"']*icon[^"']*["']/i)
-
-      if (iconMatch) {
-        const href = iconMatch[1]
-        if (href.startsWith('http://') || href.startsWith('https://')) {
-          faviconUrl = href
-        } else if (href.startsWith('/')) {
-          faviconUrl = `${origin}${href}`
-        } else {
-          faviconUrl = `${origin}/${href}`
+      // Some services (Sonarr, Radarr) return an empty body at the root with a Basic Auth
+      // challenge but serve a full HTML page at /login — try that as a fallback.
+      if (!htmlRes.headers.get('content-type')?.includes('text/html')) {
+        const loginRes = await fetch(`${origin}/login`, {
+          signal: AbortSignal.timeout(5000),
+          headers: { Accept: 'text/html' },
+        })
+        if (loginRes.headers.get('content-type')?.includes('text/html')) {
+          htmlRes = loginRes
         }
       }
+
+      // Use the post-redirect URL to correctly resolve relative hrefs
+      // (e.g. Jellyfin redirects / → /web/, so relative paths are relative to /web/)
+      const finalUrl = htmlRes.url || url
+      const finalOrigin = new URL(finalUrl).origin
+      const basePath = finalUrl.substring(0, finalUrl.lastIndexOf('/') + 1)
+
+      const html = await htmlRes.text()
+
+      // Collapse whitespace inside each <link> tag so multi-line tags become one line.
+      // [\s\S]*? matches any character including newlines (non-greedy, stops at first >).
+      const normalizedHtml = html.replace(/<link\b[\s\S]*?>/gi, (tag) => tag.replace(/\s+/g, ' '))
+
+      // Find the first icon link tag, then extract its href
+      const iconTagMatch =
+        normalizedHtml.match(/<link [^>]*rel=["'][^"']*icon[^"']*["'][^>]*>/i) ||
+        normalizedHtml.match(/<link [^>]*href=["'][^"']+["'][^>]*rel=["'][^"']*icon[^"']*["'][^>]*>/i)
+
+      if (iconTagMatch) {
+        const hrefMatch = iconTagMatch[0].match(/href=["']([^"']+)["']/)
+        if (hrefMatch) {
+          const href = hrefMatch[1]
+          if (href.startsWith('http://') || href.startsWith('https://')) {
+            faviconUrl = href
+          } else if (href.startsWith('/')) {
+            faviconUrl = `${finalOrigin}${href}`
+          } else {
+            // Relative path — resolve against the final page URL's directory
+            faviconUrl = `${basePath}${href}`
+          }
+        }
+      } else {
+        faviconUrl = `${finalOrigin}/favicon.ico`
+      }
     } catch {
-      // HTML fetch failed; fall through and try /favicon.ico directly
+      // HTML fetch failed; fall through to /favicon.ico
     }
 
-    try {
-      const faviconRes = await fetch(faviconUrl, { signal: AbortSignal.timeout(3000) })
-      if (!faviconRes.ok) return c.json({ error: 'favicon not found' }, 404)
-
-      const contentType = faviconRes.headers.get('content-type') || 'image/x-icon'
-      const buffer = await faviconRes.arrayBuffer()
-      return new Response(buffer, {
-        headers: {
-          'Content-Type': contentType,
-          'Cache-Control': 'public, max-age=86400',
-        },
-      })
-    } catch {
-      return c.json({ error: 'failed to fetch favicon' }, 500)
+    // Redirect the browser to the favicon URL rather than proxying the bytes.
+    // This lets the browser include its own session cookies / Basic Auth credentials,
+    // so services that require authentication (Sonarr, Radarr, etc.) serve the icon correctly.
+    //
+    // Apply the same localhost→hostname resolution the frontend does: when the client is
+    // accessing remotely, rewrite localhost in the redirect so the browser reaches the
+    // server host rather than its own localhost.
+    const requestHost = c.req.header('host') ?? ''
+    const clientHostname = requestHost.split(':')[0]
+    let resolvedFaviconUrl = faviconUrl
+    if (clientHostname && clientHostname !== 'localhost' && clientHostname !== '127.0.0.1') {
+      resolvedFaviconUrl = faviconUrl.replace(
+        /^(https?:\/\/)(localhost|127\.0\.0\.1)(:\d+)?/,
+        `$1${clientHostname}$3`,
+      )
     }
+
+    return c.redirect(resolvedFaviconUrl, 302)
   })
 
   return app

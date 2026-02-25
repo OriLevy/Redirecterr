@@ -112,9 +112,10 @@ describe('GET /api/favicon', () => {
     expect(res.status).toBe(400)
   })
 
-  it('returns 404 or 500 when service is unreachable', async () => {
+  it('redirects to a fallback favicon URL when service is unreachable', async () => {
     const app = createApp(TEST_PATH)
     const res = await app.request('/api/favicon?url=http://localhost:19999')
-    expect([404, 500]).toContain(res.status)
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toContain('favicon.ico')
   })
 })
