@@ -98,3 +98,23 @@ describe('GET /api/ping', () => {
     expect(typeof body.reachable).toBe('boolean')
   })
 })
+
+describe('GET /api/favicon', () => {
+  it('returns 400 when url is missing', async () => {
+    const app = createApp(TEST_PATH)
+    const res = await app.request('/api/favicon')
+    expect(res.status).toBe(400)
+  })
+
+  it('returns 400 for an invalid url', async () => {
+    const app = createApp(TEST_PATH)
+    const res = await app.request('/api/favicon?url=not-a-url')
+    expect(res.status).toBe(400)
+  })
+
+  it('returns 404 or 500 when service is unreachable', async () => {
+    const app = createApp(TEST_PATH)
+    const res = await app.request('/api/favicon?url=http://localhost:19999')
+    expect([404, 500]).toContain(res.status)
+  })
+})
