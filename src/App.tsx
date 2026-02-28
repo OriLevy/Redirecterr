@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ShortcutGrid } from './components/ShortcutGrid'
 import { SettingsPanel } from './components/SettingsPanel'
+import { WidgetsRow } from './components/WidgetsRow'
 import { useShortcuts } from './hooks/useShortcuts'
 import { useStatuses } from './hooks/useStatuses'
 
@@ -40,6 +41,8 @@ export default function App() {
             ⚙
           </button>
         </header>
+
+        <WidgetsRow />
 
         {loading ? (
           <div className="flex justify-center mt-24">

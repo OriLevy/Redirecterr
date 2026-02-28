@@ -1,8 +1,34 @@
 {
   "shortcuts": [
-    { "id": "1", "name": "Jellyfin", "url": "http://localhost:8096", "order": 0 },
-    { "id": "2", "name": "Sonarr",   "url": "http://localhost:8989", "order": 1 },
-    { "id": "3", "name": "Radarr",   "url": "http://localhost:7878", "order": 2 },
-    { "id": "4", "name": "Jackett",  "url": "http://localhost:9117", "order": 3 }
+    {
+      "id": "1",
+      "name": "Jellyfin",
+      "url": "http://localhost:8096",
+      "order": 0
+    },
+    {
+      "id": "2",
+      "name": "Sonarr",
+      "url": "http://localhost:8989",
+      "order": 1
+    },
+    {
+      "id": "3",
+      "name": "Radarr",
+      "url": "http://localhost:7878",
+      "order": 2
+    },
+    {
+      "id": "4",
+      "name": "Jackett",
+      "url": "http://localhost:9117",
+      "order": 3
+    },
+    {
+      "id": "c8b8aec8-5f19-492f-869d-49edac12b017",
+      "name": "qBittorrent",
+      "url": "http://localhost:8080",
+      "order": 4
+    }
   ]
 }

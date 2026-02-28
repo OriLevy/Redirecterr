@@ -1,6 +1,31 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import os from 'os'
 import { readConfig, writeConfig } from './config'
+
+// --- Module-level CPU tracking (starts once when the server module loads) ---
+function getCpuTotals() {
+  const cpus = os.cpus()
+  let idle = 0, total = 0
+  for (const cpu of cpus) {
+    for (const [type, val] of Object.entries(cpu.times)) {
+      total += val
+      if (type === 'idle') idle += val
+    }
+  }
+  return { idle, total }
+}
+
+let prevCpu = getCpuTotals()
+let cpuPercent = 0
+
+setInterval(() => {
+  const curr = getCpuTotals()
+  const idleDiff  = curr.idle  - prevCpu.idle
+  const totalDiff = curr.total - prevCpu.total
+  cpuPercent = totalDiff > 0 ? Math.round((1 - idleDiff / totalDiff) * 100) : 0
+  prevCpu = curr
+}, 2000)
 
 export function createApp(configPath?: string): Hono {
   const app = new Hono()
@@ -147,6 +172,32 @@ export function createApp(configPath?: string): Hono {
     }
 
     return c.redirect(resolvedFaviconUrl, 302)
+  })
+
+  app.get('/api/system', (c) => {
+    const totalMem      = os.totalmem()
+    const freeMem       = os.freemem()
+    const uptimeSeconds = os.uptime()
+    const bootTime      = new Date(Date.now() - uptimeSeconds * 1000).toISOString()
+
+    let diskUsed = 0, diskTotal = 0
+    try {
+      const proc   = Bun.spawnSync(['df', '-B1', '/'])
+      const output = new TextDecoder().decode(proc.stdout)
+      const parts  = output.trim().split('\n')[1].trim().split(/\s+/)
+      diskTotal = parseInt(parts[1], 10)
+      diskUsed  = parseInt(parts[2], 10)
+    } catch {
+      // leave as 0 on non-Linux (macOS dev) or if df is unavailable
+    }
+
+    return c.json({
+      cpu:    cpuPercent,
+      memory: { used: totalMem - freeMem, total: totalMem },
+      disk:   { used: diskUsed, total: diskTotal },
+      uptime: uptimeSeconds,
+      bootTime,
+    })
   })
 
   return app
